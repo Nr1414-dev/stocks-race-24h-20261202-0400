@@ -171,8 +171,9 @@ await runBars({
           const fp = FINGERPRINT[sym]?.[idx];
           if (!fp) continue;
           const got = [bar.o, bar.h, bar.l, bar.c].map((v) => dollars(v, sym));
+          // Exact to 6 decimals: a 1e-6 difference is a different bar.
           for (let k = 0; k < 4; k++) {
-            if (Math.abs(got[k] - fp[k]) > 0.000001) mode = 'causal';
+            if (Math.round(got[k] * 1e6) !== Math.round(fp[k] * 1e6)) mode = 'causal';
           }
         }
       } else {
@@ -183,10 +184,13 @@ await runBars({
     for (const fill of batch.fills) {
       if (fill.status !== 'filled') continue;
       if (fill.side === 'buy') {
+        // NOTE: fill.fill_bar is a millisecond timestamp in this protocol,
+        // not a bar index, so the entry bar is the index of the batch that
+        // carries the fill (this batch's idx).
         entryInfo.set(fill.symbol, {
           entry: dollars(fill.price, fill.symbol),
           peak: dollars(fill.price, fill.symbol),
-          bar: fill.fill_bar - warmupBars,
+          bar: idx,
         });
       } else {
         entryInfo.delete(fill.symbol);
